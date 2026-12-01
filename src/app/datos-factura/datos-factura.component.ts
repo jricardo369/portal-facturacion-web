@@ -68,6 +68,17 @@ export class DatosFacturaComponent implements OnInit {
     return parsed.toLocaleDateString('es-MX', { dateStyle: 'medium' });
   }
 
+  esMesActual(fecha: string | null | undefined): boolean {
+    const valor = (fecha ?? '').trim();
+    if (!valor) return false;
+    const [anioStr, mesStr] = valor.split('T')[0].split('-');
+    const anio = Number(anioStr);
+    const mes = Number(mesStr);
+    const ahora = new Date();
+    if (!Number.isFinite(anio) || !Number.isFinite(mes)) return false;
+    return anio === ahora.getFullYear() && mes === ahora.getMonth() + 1;
+  }
+
   private readonly tasaIva = 0.16;
   private readonly tasaIsr = 0.0125;
   private readonly tasaCedular = 0.02;
@@ -457,6 +468,11 @@ export class DatosFacturaComponent implements OnInit {
     const base = this.datosBase ?? this.store.obtener() ?? state?.datos ?? null;
     if (!base?.numeroTicket) {
       this.mostrarError('No se encontró el ticket a facturar. Regrese y capture de nuevo.');
+      return;
+    }
+    const fechaEmision = base?.fechaEmision ?? base?.fechaCierre ?? '';
+    if (!this.desdeAdmin && !this.esMesActual(fechaEmision)) {
+      this.mostrarError('La factura solo puede generarse para compras del mes actual.');
       return;
     }
     this.cargando = true;

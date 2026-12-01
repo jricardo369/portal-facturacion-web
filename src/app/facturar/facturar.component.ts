@@ -63,6 +63,17 @@ export class FacturarComponent implements OnInit {
     return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   }
 
+  esMesActual(fecha: string | null | undefined): boolean {
+    const valor = (fecha ?? '').trim();
+    if (!valor) return false;
+    const [anioStr, mesStr] = valor.split('T')[0].split('-');
+    const anio = Number(anioStr);
+    const mes = Number(mesStr);
+    const ahora = new Date();
+    if (!Number.isFinite(anio) || !Number.isFinite(mes)) return false;
+    return anio === ahora.getFullYear() && mes === ahora.getMonth() + 1;
+  }
+
   mostrar(p: Pestana): void {
     this.pestana = p;
     this.intento = false;
@@ -121,6 +132,11 @@ export class FacturarComponent implements OnInit {
     const totalNumero = Number(this.total);
     if (!Number.isFinite(totalNumero) || totalNumero <= 0) {
       this.mostrarError('Capture un total válido mayor a cero.');
+      return;
+    }
+    const fechaTicket = String(this.fecha).trim();
+    if (!this.desdeAdmin && !this.esMesActual(fechaTicket)) {
+      this.mostrarError('La factura solo puede generarse para compras del mes actual.');
       return;
     }
     this.cargando = true;
