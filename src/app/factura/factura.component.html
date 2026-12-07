@@ -195,14 +195,27 @@
           <p class="ui-muted factura-ayuda">{{ textoCorreo }}</p>
 
           <div class="campo-correo">
-            <label class="ui-label" for="correo-envio">Correo electrónico</label>
-            <input id="correo-envio" name="correo-envio" type="email" class="ui-input" autocomplete="email" inputmode="email"
-              placeholder="nombre@ejemplo.com"
-              [class.is-invalid]="correoInvalido"
-              [attr.aria-invalid]="correoInvalido"
-              [(ngModel)]="correo" />
-            @if (correoInvalido) {
-              <p class="ui-error">Captura un correo electrónico válido.</p>
+            @if (desdeAdmin) {
+              <label class="ui-label" for="correos-envio-admin">Correos electrónicos</label>
+              <input id="correos-envio-admin" name="correos-envio-admin" type="text" class="ui-input"
+                autocomplete="off" placeholder="correo1@ejemplo.com, correo2@ejemplo.com"
+                [class.is-invalid]="correosAdminInvalidos"
+                [attr.aria-invalid]="correosAdminInvalidos"
+                [(ngModel)]="correosAdmin" />
+              <p class="ui-help">Puedes separar varios correos con coma.</p>
+              @if (correosAdminInvalidos) {
+                <p class="ui-error">Captura correos válidos separados por coma.</p>
+              }
+            } @else {
+              <label class="ui-label" for="correo-envio">Correo electrónico</label>
+              <input id="correo-envio" name="correo-envio" type="email" class="ui-input" autocomplete="email" inputmode="email"
+                placeholder="nombre@ejemplo.com"
+                [class.is-invalid]="correoInvalido"
+                [attr.aria-invalid]="correoInvalido"
+                [(ngModel)]="correo" />
+              @if (correoInvalido) {
+                <p class="ui-error">Captura un correo electrónico válido.</p>
+              }
             }
             <button type="button" class="ui-btn ui-btn--dark ui-btn--block" (click)="enviarNuevamente()">{{ textoBotonEnviar }}</button>
           </div>

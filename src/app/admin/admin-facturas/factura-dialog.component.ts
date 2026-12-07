@@ -18,6 +18,7 @@ import { FormsModule } from '@angular/forms';
 
 import { FacturaItem, FacturasService } from '../facturas.service';
 import { FacturacionService } from '../../facturacion/facturacion.service';
+import { formatearCorreos, parseCorreos } from '../../facturacion/correos.util';
 
 type TipoComprobante = 'xml' | 'pdf';
 
@@ -107,18 +108,29 @@ export class FacturaDialogComponent implements OnInit, AfterViewInit, OnDestroy 
   }
 
   reenviar(): void {
-    const correo = this.correoReenvio.trim();
-    if (!correo) return;
-    const ticket = (this.factura?.tickets?.[0]?.numeroTicket ?? this.factura?.noTicket ?? '').trim();
-    if (!ticket) return;
-    this.reenviando = true;
     this.mensajeReenvio = '';
     this.reenvioError = false;
-    this.facturacion.reenviarFactura(correo, ticket).subscribe({
+    let destinatarios: string[];
+    try {
+      destinatarios = parseCorreos(this.correoReenvio);
+    } catch {
+      this.reenvioError = true;
+      this.mensajeReenvio = 'Captura uno o varios correos válidos separados por coma.';
+      return;
+    }
+    const ticket = (this.factura?.tickets?.[0]?.numeroTicket ?? this.factura?.noTicket ?? '').trim();
+    if (!ticket) {
+      this.reenvioError = true;
+      this.mensajeReenvio = 'No se identificó el ticket de la factura, no se puede reenviar.';
+      return;
+    }
+    const destino = formatearCorreos(destinatarios);
+    this.reenviando = true;
+    this.facturacion.reenviarFactura(destino, ticket).subscribe({
       next: () => {
         this.reenviando = false;
         this.reenvioError = false;
-        this.mensajeReenvio = `Enviamos el comprobante a ${correo}.`;
+        this.mensajeReenvio = `Enviamos el comprobante a ${destino}.`;
       },
       error: () => {
         this.reenviando = false;

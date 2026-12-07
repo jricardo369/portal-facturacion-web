@@ -110,9 +110,11 @@
       <section class="ui-detail-section" aria-labelledby="sec-reenvio">
         <h3 class="ui-section-title" id="sec-reenvio">Reenviar factura por correo</h3>
         <div class="ui-cluster">
-          <input class="ui-input" [(ngModel)]="correoReenvio" placeholder="correo@ejemplo.com" />
+          <input class="ui-input" type="text" [(ngModel)]="correoReenvio"
+            placeholder="correo1@ejemplo.com, correo2@ejemplo.com" />
           <button type="button" class="ui-btn ui-btn--primary" (click)="reenviar()" [disabled]="reenviando">{{ reenviando ? 'Enviando…' : 'Reenviar' }}</button>
         </div>
+        <p class="ui-help">Puedes separar varios correos con coma. Solo se envían, no se guardan.</p>
         @if (mensajeReenvio) {
           <div class="ui-alert reenvio-alert" [class.ui-alert--success]="!reenvioError" [class.ui-alert--danger]="reenvioError" role="status" aria-live="polite">
             <span class="ui-alert-icon" aria-hidden="true">

@@ -11,6 +11,7 @@ import { DatosFacturaStore } from '../facturacion/datos-factura.store';
 import { ClienteDatos, DatosFacturaResponse, FacturacionService } from '../facturacion/facturacion.service';
 import { USOS_CFDI, filtrarUsosCfdi, normalizarUsoCfdi, usoCfdiLabel } from '../facturacion/uso-cfdi.catalog';
 import { filtrarRegimenesFiscales, normalizarRegimenFiscal, regimenFiscalLabel } from '../facturacion/regimen-fiscal.catalog';
+import { correosValidos } from '../facturacion/correos.util';
 
 @Component({
     selector: 'app-datos-factura',
@@ -58,6 +59,10 @@ export class DatosFacturaComponent implements OnInit {
 
   get tipoPersona(): string {
     return this.regimen;
+  }
+
+  get correoInvalidoAdmin(): boolean {
+    return this.desdeAdmin && !correosValidos(this.correo);
   }
 
   get fechaTicket(): string {
@@ -426,6 +431,10 @@ export class DatosFacturaComponent implements OnInit {
     this.intento = true;
     const form = this.formDatos?.nativeElement;
     if (form && !form.reportValidity()) {
+      return;
+    }
+    if (this.correoInvalidoAdmin) {
+      this.mostrarError('Captura correos válidos separados por coma. El primero será el correo fiscal.');
       return;
     }
     const rfc = (this.rfc || '').trim();

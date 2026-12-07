@@ -6,6 +6,7 @@ import { HeaderComponent } from '../layout/header/header.component';
 import { FooterComponent } from '../layout/footer/footer.component';
 import { DatosFacturaStore } from '../facturacion/datos-factura.store';
 import { DatosFacturaResponse, FacturacionService } from '../facturacion/facturacion.service';
+import { correosValidos, formatearCorreos, parseCorreos, primerCorreo } from '../facturacion/correos.util';
 
 @Component({
     selector: 'app-factura',
@@ -16,6 +17,7 @@ import { DatosFacturaResponse, FacturacionService } from '../facturacion/factura
 })
 export class FacturaComponent implements OnInit {
   correo = '';
+  correosAdmin = '';
   mensajeExito = '';
   mensajeInfo = '';
   errorInfo = false;
@@ -40,10 +42,26 @@ export class FacturaComponent implements OnInit {
     const state = history.state as { datos?: DatosFacturaResponse; correo?: string; mensajeExito?: string; origen?: string } | undefined;
     const datos = state?.datos ?? this.store.obtener() ?? null;
     this.datos = datos;
-    this.correo = state?.correo?.trim() || datos?.cliente?.correoElectronico?.trim() || '';
     this.esConsulta = state?.origen === 'consulta';
+    const correoInicial = state?.correo?.trim() || datos?.cliente?.correoElectronico?.trim() || '';
+    this.inicializarCorreos(correoInicial);
     const ticket = datos?.numeroTicket?.trim() || '';
     this.mensajeExito = state?.mensajeExito?.trim() || (ticket ? `Factura generada con éxito para el ticket ${ticket}` : 'Factura generada con éxito');
+  }
+
+  private inicializarCorreos(valor: string): void {
+    if (!this.desdeAdmin) {
+      this.correo = primerCorreo(valor) || valor;
+      return;
+    }
+    try {
+      const correos = parseCorreos(valor);
+      this.correosAdmin = formatearCorreos(correos);
+      this.correo = correos[0] ?? '';
+    } catch {
+      this.correosAdmin = valor;
+      this.correo = primerCorreo(valor);
+    }
   }
 
   get hayDatos(): boolean {
@@ -52,6 +70,14 @@ export class FacturaComponent implements OnInit {
 
   get numeroTicket(): string {
     return this.datos?.numeroTicket?.trim() ?? '';
+  }
+
+  get ticketParaEnvio(): string {
+    const ticket = this.numeroTicket;
+    if (this.desdeAdmin) {
+      return ticket;
+    }
+    return ticket.split(',')[0]?.trim() ?? '';
   }
 
   get rfc(): string {
@@ -122,6 +148,9 @@ export class FacturaComponent implements OnInit {
   }
 
   get textoCorreo(): string {
+    if (this.desdeAdmin) {
+      return 'Ingresa uno o varios correos separados por coma para reenviar la factura';
+    }
     return this.esConsulta
       ? 'Ingresa el correo al que deseas enviar la factura nuevamente'
       : 'La factura fue enviada al correo electrónico ingresado';
@@ -133,6 +162,10 @@ export class FacturaComponent implements OnInit {
 
   get correoInvalido(): boolean {
     return this.intento && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(this.correo.trim());
+  }
+
+  get correosAdminInvalidos(): boolean {
+    return this.intento && !correosValidos(this.correosAdmin);
   }
 
   formatoMoneda(valor: number | null): string {
@@ -152,16 +185,29 @@ export class FacturaComponent implements OnInit {
 
   enviarNuevamente(): void {
     this.intento = true;
-    if (!this.correo.trim() || this.correoInvalido) {
-      this.mensajeInfo = 'Capture un correo electrónico válido para reenviar la factura.';
-      this.errorInfo = true;
-      this.correoEnviado = '';
-      return;
+    let destinatarios: string[];
+    if (this.desdeAdmin) {
+      if (!correosValidos(this.correosAdmin)) {
+        this.mensajeInfo = 'Capture correos válidos separados por coma para reenviar la factura.';
+        this.errorInfo = true;
+        this.correoEnviado = '';
+        return;
+      }
+      destinatarios = parseCorreos(this.correosAdmin);
+    } else {
+      if (!this.correo.trim() || this.correoInvalido) {
+        this.mensajeInfo = 'Capture un correo electrónico válido para reenviar la factura.';
+        this.errorInfo = true;
+        this.correoEnviado = '';
+        return;
+      }
+      destinatarios = [this.correo.trim()];
     }
-    const ticket = this.numeroTicket;
-    this.facturacion.enviarCorreo(this.correo.trim(), ticket).subscribe({
+    const ticket = this.ticketParaEnvio;
+    const destino = formatearCorreos(destinatarios);
+    this.facturacion.enviarCorreo(destino, ticket).subscribe({
       next: () => {
-        this.correoEnviado = this.correo.trim();
+        this.correoEnviado = destino;
         this.mensajeInfo = 'Factura reenviada';
         this.errorInfo = false;
         this.intento = false;

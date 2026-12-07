@@ -72,10 +72,23 @@
 }
 
 .login-area {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
   padding: 40px 28px;
+}
+
+.login-version {
+  position: absolute;
+  right: 18px;
+  bottom: 16px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  color: #4A4A4A;
+  opacity: .8;
+  user-select: none;
 }
 
 .login-card {

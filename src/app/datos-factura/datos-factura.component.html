@@ -176,17 +176,26 @@
 
       <fieldset class="grupo">
         <legend>Contacto</legend>
-        <p class="grupo-sub">Enviaremos tu factura y su XML a este correo electrónico.</p>
+        <p class="grupo-sub">
+          @if (desdeAdmin) {
+            Puedes capturar varios correos separados por coma. El primero se usará como correo fiscal.
+          } @else {
+            Enviaremos tu factura y su XML a este correo electrónico.
+          }
+        </p>
         <div class="campos">
           <div class="ui-field ui-field--full">
             <label for="correo">Correo electrónico <span class="req" aria-hidden="true">*</span></label>
             <input
-              id="correo" name="correo" type="email" class="ui-input" placeholder="nombre@ejemplo.com"
+              id="correo" name="correo" [type]="desdeAdmin ? 'text' : 'email'" class="ui-input"
+              [placeholder]="desdeAdmin ? 'correo1@ejemplo.com, correo2@ejemplo.com' : 'nombre@ejemplo.com'"
               required autocomplete="email" inputmode="email"
-              [attr.aria-invalid]="correoField.invalid && (correoField.touched || intento)"
-              [class.is-invalid]="correoField.invalid && (correoField.touched || intento)"
+              [attr.aria-invalid]="desdeAdmin ? (intento && correoInvalidoAdmin) : (correoField.invalid && (correoField.touched || intento))"
+              [class.is-invalid]="desdeAdmin ? (intento && correoInvalidoAdmin) : (correoField.invalid && (correoField.touched || intento))"
               [(ngModel)]="correo" #correoField="ngModel" [disabled]="cargando" />
-            @if (correoField.invalid && (correoField.touched || intento)) {
+            @if (desdeAdmin && intento && correoInvalidoAdmin) {
+              <p class="ui-error">Captura correos válidos separados por coma.</p>
+            } @else if (!desdeAdmin && correoField.invalid && (correoField.touched || intento)) {
               <p class="ui-error">Captura un correo electrónico válido.</p>
             }
           </div>
