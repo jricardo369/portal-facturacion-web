@@ -46,6 +46,7 @@ export class AdminFacturasComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    this.establecerMesActual();
     this.cargar();
   }
 
@@ -99,8 +100,7 @@ export class AdminFacturasComponent implements OnInit {
 
   limpiar(): void {
     this.ticket = '';
-    this.desde = '';
-    this.hasta = '';
+    this.establecerMesActual();
     this.clienteFiltro = '';
     this.rfc = '';
     this.estatus = '';
@@ -132,9 +132,22 @@ export class AdminFacturasComponent implements OnInit {
           this.facturas = [];
           this.totalElementos = 0;
           this.cargando = false;
-          this.error = 'No se pudieron cargar las facturas. Verifica la conexión e intenta de nuevo.';
+          this.error = 'No se pudieron cargar las facturas. Verifica la conexi��n e intenta de nuevo.';
         },
       });
+  }
+
+  private establecerMesActual(): void {
+    const hoy = new Date();
+    const inicio = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+    const fin = new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0);
+    this.desde = this.formatearFechaInput(inicio);
+    this.hasta = this.formatearFechaInput(fin);
+  }
+
+  private formatearFechaInput(d: Date): string {
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
   }
 
   estado(f: FacturaItem): string {
