@@ -86,6 +86,16 @@ export class AdminAuthService {
     }
   }
 
+  getToken(): string | null {
+    const session = this.getSession<Record<string, unknown>>();
+    if (!session) return null;
+    return this.extraerToken(session);
+  }
+
+  tieneSesion(): boolean {
+    return !!this.getSession<Record<string, unknown>>();
+  }
+
   getSession<T = LoginResponse>(): T | null {
     const raw = localStorage.getItem(this.KEY) ?? localStorage.getItem(this.LEGACY_KEY);
     if (!raw) return null;

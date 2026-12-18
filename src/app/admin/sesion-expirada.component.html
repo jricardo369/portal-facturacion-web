@@ -5,7 +5,7 @@
         <div class="ui-dialog-body sesion-body">
           <img class="sesion-logo" src="assets/logo.png" alt="oso despierto" />
           <h2 id="titulo-sesion" class="sesion-titulo">Su sesión ha terminado</h2>
-          <p class="sesion-msg">El tiempo de sesión ha expirado. Para continuar, ingrese su usuario y contraseña.</p>
+          <p class="sesion-msg">{{ mensaje }}</p>
           @if (usuarioLogueado) {
             <p class="sesion-msg sesion-usuario">Usuario conectado: <strong>{{ usuarioLogueado }}</strong></p>
           }

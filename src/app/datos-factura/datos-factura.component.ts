@@ -3,6 +3,7 @@ import { Component, ElementRef, HostListener, OnInit, ViewChild, ChangeDetection
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
+import { firstValueFrom } from 'rxjs';
 import { HeaderComponent } from '../layout/header/header.component';
 import { FooterComponent } from '../layout/footer/footer.component';
 import { LoadingOverlayComponent } from '../shared/loading-overlay.component';
@@ -42,13 +43,17 @@ export class DatosFacturaComponent implements OnInit {
   total: number | null = null;
   tipoPago: string | null = null;
   cargando = false;
+  textoCargando = 'Generando tu factura…';
   errorAbierto = false;
+  errorTitulo = 'No se pudo continuar';
   errorMensaje = '';
   confirmacionAbierta = false;
   fechaEmision = '';
   intento = false;
   desdeAdmin = false;
   aplicarCedular = false;
+  cargaMasiva = false;
+  ticketsMasivos = '';
   private datosBase: DatosFacturaResponse | null = null;
   tickets: DatosFacturaResponse[] = [];
   ticketParaAgregar = { rfc: '', numeroTicket: '', fecha: '', total: '' };
@@ -128,6 +133,10 @@ export class DatosFacturaComponent implements OnInit {
 
   get numeroTicket(): string {
     return this.datosBase?.numeroTicket ?? '';
+  }
+
+  get cantidadTickets(): number {
+    return this.ticketsParaFacturar.length;
   }
 
   get ticketsParaFacturar(): DatosFacturaResponse[] {
@@ -410,6 +419,7 @@ export class DatosFacturaComponent implements OnInit {
       return;
     }
     this.cargando = true;
+    this.textoCargando = 'Buscando ticket…';
     this.facturacion.obtenerDatosFactura(rfc, numeroTicket, fecha, total).subscribe({
       next: (datos) => {
         this.cargando = false;
@@ -417,6 +427,7 @@ export class DatosFacturaComponent implements OnInit {
           datos.total = datos?.total ?? total;
           this.calcularImpuestosTicket(datos);
           this.tickets.push(datos);
+          this.persistirEstado();
         }
         this.ticketParaAgregar = { rfc: '', numeroTicket: '', fecha: '', total: '' };
       },
@@ -425,6 +436,125 @@ export class DatosFacturaComponent implements OnInit {
         this.mostrarError(this.mensajeError(e));
       },
     });
+  }
+
+  async buscarYAgregarTicketsMasivo(): Promise<void> {
+    const rfc = this.rfc.trim();
+    if (!rfc || (rfc.length !== 12 && rfc.length !== 13)) {
+      this.mostrarError('Captura un RFC válido de 12 o 13 caracteres.');
+      return;
+    }
+    const tokens = this.ticketsMasivos
+      .split(/[\s,;]+/)
+      .map((t) => t.trim())
+      .filter((t) => !!t);
+    if (!tokens.length) {
+      this.mostrarError('Captura al menos un número de ticket separado por coma.');
+      return;
+    }
+
+    const existentes = new Set(
+      this.ticketsParaFacturar
+        .map((t) => (t?.numeroTicket ?? '').toString().trim().toLowerCase())
+        .filter((t) => !!t)
+    );
+    const vistos = new Set<string>();
+    const numeros: string[] = [];
+    const omitidos: string[] = [];
+    for (const token of tokens) {
+      const clave = token.toLowerCase();
+      if (vistos.has(clave) || existentes.has(clave)) {
+        omitidos.push(token);
+        continue;
+      }
+      vistos.add(clave);
+      numeros.push(token);
+    }
+
+    const agregados: string[] = [];
+    const yaFacturados: string[] = [];
+    const noEncontrados: string[] = [];
+    this.cargando = true;
+
+    for (let i = 0; i < numeros.length; i++) {
+      const numeroTicket = numeros[i];
+      this.textoCargando = `Agregando ticket ${i + 1} de ${numeros.length} (${numeroTicket})…`;
+      try {
+        const datos = await firstValueFrom(this.facturacion.obtenerDatosFactura(rfc, numeroTicket));
+        if (datos?.numeroTicket) {
+          this.calcularImpuestosTicket(datos);
+          this.tickets.push(datos);
+          this.persistirEstado();
+          agregados.push(datos.numeroTicket.toString());
+        } else {
+          noEncontrados.push(numeroTicket);
+        }
+      } catch (e) {
+        const detalle = this.mensajeError(e as HttpErrorResponse).toLowerCase();
+        if (detalle.includes('ya ha sido facturado') || detalle.includes('ya fue facturado')) {
+          yaFacturados.push(numeroTicket);
+        } else {
+          noEncontrados.push(`${numeroTicket} (${this.mensajeError(e as HttpErrorResponse)})`);
+        }
+      }
+    }
+
+    this.cargando = false;
+    this.textoCargando = 'Generando tu factura…';
+    this.ticketsMasivos = '';
+    this.mostrarResumenCarga(agregados, yaFacturados, noEncontrados, omitidos);
+  }
+
+  private mostrarResumenCarga(
+    agregados: string[],
+    yaFacturados: string[],
+    noEncontrados: string[],
+    omitidos: string[]
+  ): void {
+    const lineas: string[] = [];
+    lineas.push(`Se agregaron ${agregados.length} ticket(s).`);
+    if (yaFacturados.length) {
+      lineas.push(`\nYa facturados (no se agregaron): ${yaFacturados.join(', ')}. Estos tickets ya se facturaron.`);
+    }
+    if (noEncontrados.length) {
+      lineas.push(`\nNo se encontraron: ${noEncontrados.join(', ')}.`);
+    }
+    if (omitidos.length) {
+      lineas.push(`\nOmitidos por repetidos en la captura o ya agregados: ${omitidos.join(', ')}.`);
+    }
+    this.errorTitulo = 'Resultado de carga masiva';
+    this.errorMensaje = lineas.join('\n');
+    this.errorAbierto = true;
+  }
+
+  eliminarTicket(ticket: DatosFacturaResponse): void {
+    const tickets = this.ticketsParaFacturar;
+    if (tickets.length <= 1) {
+      this.mostrarError('No es posible eliminar el ticket porque la factura quedaría en 0.');
+      return;
+    }
+    this.tickets = tickets.filter((t) => t !== ticket);
+    if (this.datosBase === ticket || this.datosBase?.numeroTicket === ticket?.numeroTicket) {
+      this.datosBase = this.tickets[0] ?? this.datosBase;
+    }
+    this.sincronizarImpuestosTickets();
+    if (this.tickets.length === 1) {
+      const restante = this.tickets[0];
+      this.datosBase = restante;
+      this.total = restante.total ?? null;
+      this.subtotal = restante.subtotal ?? null;
+      this.impuestos = restante.impuestos ?? null;
+      this.tipoPago = restante.tipoPago ?? this.tipoPago;
+    }
+    this.persistirEstado();
+  }
+
+  private persistirEstado(): void {
+    const base = this.datosBase ?? this.store.obtener();
+    if (!base) return;
+    const datos = { ...base, tickets: this.ticketsParaFacturar.map((t) => ({ ...t })) };
+    this.datosBase = datos;
+    this.store.guardar(datos, this.rfc.trim());
   }
 
   aceptar(): void {
@@ -485,6 +615,7 @@ export class DatosFacturaComponent implements OnInit {
       return;
     }
     this.cargando = true;
+    this.textoCargando = 'Generando tu factura…';
     this.facturacion.facturar(this.construirPayload(this.ticketsParaFacturar)).subscribe({
       next: (facturada) => {
         this.cargando = false;
@@ -505,6 +636,7 @@ export class DatosFacturaComponent implements OnInit {
 
   cerrarError(): void {
     this.errorAbierto = false;
+    this.errorTitulo = 'No se pudo continuar';
   }
 
   private construirPayload(tickets: DatosFacturaResponse[]): DatosFacturaResponse {
@@ -605,20 +737,22 @@ export class DatosFacturaComponent implements OnInit {
     return this.redondear(subtotal * this.tasaIsr);
   }
 
-  private mostrarError(mensaje: string): void {
+  private mostrarError(mensaje: string, titulo = 'No se pudo continuar'): void {
+    this.errorTitulo = titulo;
     this.errorMensaje = mensaje;
     this.errorAbierto = true;
   }
 
   private mensajeError(e: HttpErrorResponse): string {
-    const detail = (e?.error as { detail?: string; message?: string })?.detail
-      ?? (e?.error as { message?: string })?.message;
-    if (detail) return detail;
+    const body = e?.error as { code?: string; detail?: string; message?: string } | null;
+    const detail = body?.detail ?? body?.message;
+    const code = (body?.code ?? '').toUpperCase();
+    if (code === 'SESSION_EXPIRED') return detail || 'La sesión expiró. Vuelva a iniciar sesión.';
     if (e.status === 0) return 'No se pudo conectar con el servidor. Verifique su conexión.';
-    if (e.status === 400) return 'Verifique los datos capturados antes de facturar.';
-    if (e.status === 401) return 'No autorizado. Inicie sesión para continuar.';
-    if (e.status === 403) return 'No tiene permisos para facturar.';
-    return 'No se pudo generar la factura. Intente de nuevo.';
+    if (e.status === 400) return detail || 'Verifique los datos capturados antes de facturar.';
+    if (e.status === 401) return detail || 'La sesión expiró. Vuelva a iniciar sesión.';
+    if (e.status === 403) return detail || 'No tiene permisos para facturar.';
+    return detail || 'No se pudo generar la factura. Intente de nuevo.';
   }
 
   enviar(): void {

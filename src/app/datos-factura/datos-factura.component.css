@@ -94,10 +94,15 @@
 .ui-btn svg { width: 18px; height: 18px; }
 
 .tickets-adicionales { border-top: 1px solid var(--ui-border-soft); margin-top: 18px; padding-top: 18px; }
-.tickets-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.tickets-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.tickets-count { display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px; background: var(--ui-teal-soft, #e8f3f2); color: var(--ui-teal, #235451); font-size: var(--ui-text-xs); font-weight: 800; white-space: nowrap; }
+.carga-masiva-toggle { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; font-size: var(--ui-text-sm); font-weight: 700; color: var(--ui-ink); cursor: pointer; }
+.carga-masiva-toggle input { width: 16px; height: 16px; accent-color: var(--ui-teal, #235451); }
+.tickets-masivos-input { min-height: 96px; resize: vertical; line-height: 1.5; }
+.tickets-lista { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 8px; }
 .tickets-lista-item {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   padding: 10px 12px;
@@ -108,7 +113,24 @@
   font-weight: 700;
   color: var(--ui-ink);
 }
-.tickets-lista-item span:last-child { color: var(--ui-muted); font-weight: 600; }
+.tickets-lista-info { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 12px; min-width: 0; }
+.tickets-lista-info span:last-child { color: var(--ui-muted); font-weight: 600; }
+.ticket-eliminar {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 34px;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--ui-border-soft);
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ui-muted);
+  cursor: pointer;
+}
+.ticket-eliminar:hover:not(:disabled) { color: var(--ui-red-ink, #b42318); border-color: rgba(180,35,24,.25); background: rgba(180,35,24,.06); }
+.ticket-eliminar:disabled { opacity: .55; cursor: not-allowed; }
+.ticket-eliminar svg { width: 18px; height: 18px; }
 
 .resumen-aside { position: sticky; top: 92px; }
 .resumen { display: grid; gap: 14px; padding: var(--ui-space-4) 18px; }

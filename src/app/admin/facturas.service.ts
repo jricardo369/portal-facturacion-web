@@ -12,6 +12,7 @@ export interface FacturaItem {
   cliente?: string | null;
   rfc?: string | null;
   razonSocial?: string | null;
+  correo?: string | null;
   noTicket?: string | null;
   tickets?: { numeroTicket?: string | null; subtotal?: number | null; iva?: number | null; isr?: number | null; cedular?: number | null; total?: number | null }[] | null;
   subtotal?: number | null;

@@ -1,6 +1,12 @@
 import { Injectable, NgZone, OnDestroy } from '@angular/core';
 import { NavigationEnd, Router } from '@angular/router';
-import { Observable, Subject, Subscription, filter } from 'rxjs';
+import { Observable, Subject, Subscription, filter, of } from 'rxjs';
+import { AdminAuthService } from './auth.service';
+
+export interface SesionReauthSolicitud {
+  motivo: 'inactividad' | 'expirada';
+  mensaje: string;
+}
 
 @Injectable({ providedIn: 'root' })
 export class SesionInactivaService implements OnDestroy {
@@ -19,13 +25,16 @@ export class SesionInactivaService implements OnDestroy {
   private suscripcion = new Subscription();
   private ultimoReinicio = 0;
   private manejarActividad = (): void => this.reiniciar();
-  private dialogo = new Subject<void>();
+  private dialogo = new Subject<SesionReauthSolicitud>();
+  private resolutorPendiente?: (valor: boolean) => void;
+  private solicitudPendiente: SesionReauthSolicitud | null = null;
 
-  dialogo$: Observable<void> = this.dialogo.asObservable();
+  dialogo$: Observable<SesionReauthSolicitud> = this.dialogo.asObservable();
 
   constructor(
     private router: Router,
-    private ngZone: NgZone
+    private ngZone: NgZone,
+    private auth: AdminAuthService
   ) {}
 
   iniciar(): void {
@@ -52,8 +61,13 @@ export class SesionInactivaService implements OnDestroy {
   }
 
   private esProtegida(url: string): boolean {
-    const normalizada = url.split('?')[0].split('#')[0];
+    const [ruta, query] = url.split('?');
+    const normalizada = (ruta ?? '').split('#')[0];
     if (normalizada === '/refacturar') return true;
+    if (normalizada === '/datos-factura') {
+      const params = new URLSearchParams(query ?? '');
+      return params.get('admin') === '1';
+    }
     if (normalizada === '/admin' || normalizada === '/admin/') return false;
     return normalizada.startsWith('/admin/');
   }
@@ -91,7 +105,45 @@ export class SesionInactivaService implements OnDestroy {
 
   private expiro(): void {
     this.desarmar();
-    this.dialogo.next();
+    void this.solicitarReautenticacion({
+      motivo: 'inactividad',
+      mensaje: 'El tiempo de sesión ha expirado. Para continuar, ingrese su usuario y contraseña.',
+    });
+  }
+
+  solicitarReautenticacion(solicitud: SesionReauthSolicitud): Observable<boolean> {
+    if (!this.auth.tieneSesion()) return of(false);
+    if (this.solicitudPendiente) {
+      return new Observable<boolean>((subscriber) => {
+        const anterior = this.resolutorPendiente;
+        this.resolutorPendiente = (valor: boolean) => {
+          if (anterior) anterior(valor);
+          subscriber.next(valor);
+          subscriber.complete();
+        };
+      });
+    }
+    this.solicitudPendiente = solicitud;
+    let resolver!: (valor: boolean) => void;
+    const promesa = new Promise<boolean>((resolve) => {
+      resolver = resolve;
+    });
+    this.resolutorPendiente = resolver;
+    this.dialogo.next(solicitud);
+    return new Observable<boolean>((subscriber) => {
+      promesa.then((valor) => {
+        subscriber.next(valor);
+        subscriber.complete();
+      });
+    });
+  }
+
+  resolverReautenticacion(exito: boolean): void {
+    const resolver = this.resolutorPendiente;
+    this.resolutorPendiente = undefined;
+    this.solicitudPendiente = null;
+    if (resolver) resolver(exito);
+    if (exito) this.reanudar();
   }
 
   reanudar(): void {

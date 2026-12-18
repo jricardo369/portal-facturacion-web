@@ -217,36 +217,70 @@
       @if (desdeAdmin) {
         <fieldset class="grupo tickets-adicionales">
           <legend>Tickets adicionales <span class="opcional">solo administrador</span></legend>
-          <p class="grupo-sub">Agrega más tickets a la misma factura. Solo los administradores pueden facturar múltiples tickets.</p>
+          <div class="tickets-head">
+            <p class="grupo-sub">Agrega más tickets a la misma factura. Solo los administradores pueden facturar múltiples tickets.</p>
+            <span class="tickets-count" aria-live="polite">{{ cantidadTickets }} ticket(s)</span>
+          </div>
+
+          <label class="carga-masiva-toggle" for="carga-masiva">
+            <input id="carga-masiva" name="cargaMasiva" type="checkbox" [(ngModel)]="cargaMasiva" [disabled]="cargando" />
+            Carga masiva
+          </label>
+
           @if (tickets.length) {
             <ul class="tickets-lista">
               @for (t of tickets; track t.numeroTicket) {
                 <li class="tickets-lista-item">
-                  <span>Ticket {{ t.numeroTicket }}</span>
-                  <span>Total {{ formatoMoneda(t.total) }} · IVA {{ formatoMoneda(ivaDeTicket(t)) }} · ISR {{ formatoMoneda(isrDeTicket(t)) }}@if (desdeAdmin && aplicarCedular) { · Imp. local {{ formatoMoneda(cedularDeTicket(t)) }} }</span>
+                  <div class="tickets-lista-info">
+                    <span>Ticket {{ t.numeroTicket }}</span>
+                    <span>Total {{ formatoMoneda(t.total) }} · IVA {{ formatoMoneda(ivaDeTicket(t)) }} · ISR {{ formatoMoneda(isrDeTicket(t)) }}@if (desdeAdmin && aplicarCedular) { · Imp. local {{ formatoMoneda(cedularDeTicket(t)) }} }</span>
+                  </div>
+                  <button type="button" class="ticket-eliminar" (click)="eliminarTicket(t)" [disabled]="cargando" aria-label="Eliminar ticket {{ t.numeroTicket }}" title="Eliminar ticket">
+                    <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                      <path d="M6 7h12l-1 13H7L6 7Zm3-3h6l1 3H8l1-3Zm2 6v7m4-7v7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+                    </svg>
+                  </button>
                 </li>
               }
             </ul>
           }
-          <div class="campos">
-            <div class="ui-field">
-              <label for="ticket-numero">Número de ticket</label>
-              <input id="ticket-numero" name="ticket-numero" class="ui-input" [(ngModel)]="ticketParaAgregar.numeroTicket" [disabled]="cargando" />
+
+          @if (cargaMasiva) {
+            <div class="campos">
+              <div class="ui-field ui-field--full">
+                <label for="tickets-masivos">Números de ticket</label>
+                <textarea id="tickets-masivos" name="tickets-masivos" class="ui-input tickets-masivos-input" rows="4"
+                  [(ngModel)]="ticketsMasivos" [disabled]="cargando"
+                  placeholder="Ej. 1234, 1235, 1236"></textarea>
+                <p class="ui-hint">Sepáralos por coma, espacio o salto de línea. Se validará que existan y que no estén facturados.</p>
+              </div>
+              <div class="ui-field ui-field--full">
+                <button type="button" class="ui-btn ui-btn--soft" (click)="buscarYAgregarTicketsMasivo()" [disabled]="cargando">
+                  Buscar y agregar tickets
+                </button>
+              </div>
             </div>
-            <div class="ui-field">
-              <label for="ticket-fecha">Fecha</label>
-              <input id="ticket-fecha" name="ticket-fecha" class="ui-input" type="date" [(ngModel)]="ticketParaAgregar.fecha" [disabled]="cargando" />
+          } @else {
+            <div class="campos">
+              <div class="ui-field">
+                <label for="ticket-numero">Número de ticket</label>
+                <input id="ticket-numero" name="ticket-numero" class="ui-input" [(ngModel)]="ticketParaAgregar.numeroTicket" [disabled]="cargando" />
+              </div>
+              <div class="ui-field">
+                <label for="ticket-fecha">Fecha</label>
+                <input id="ticket-fecha" name="ticket-fecha" class="ui-input" type="date" [(ngModel)]="ticketParaAgregar.fecha" [disabled]="cargando" />
+              </div>
+              <div class="ui-field">
+                <label for="ticket-total">Total</label>
+                <input id="ticket-total" name="ticket-total" class="ui-input" type="number" step="0.01" [(ngModel)]="ticketParaAgregar.total" [disabled]="cargando" />
+              </div>
+              <div class="ui-field ui-field--full">
+                <button type="button" class="ui-btn ui-btn--soft" (click)="buscarYAgregarTicket()" [disabled]="cargando">
+                  Buscar y agregar ticket
+                </button>
+              </div>
             </div>
-            <div class="ui-field">
-              <label for="ticket-total">Total</label>
-              <input id="ticket-total" name="ticket-total" class="ui-input" type="number" step="0.01" [(ngModel)]="ticketParaAgregar.total" [disabled]="cargando" />
-            </div>
-            <div class="ui-field ui-field--full">
-              <button type="button" class="ui-btn ui-btn--soft" (click)="buscarYAgregarTicket()" [disabled]="cargando">
-                Buscar y agregar ticket
-              </button>
-            </div>
-          </div>
+          }
         </fieldset>
       }
     </form>
@@ -331,11 +365,11 @@
 </main>
 
 @if (cargando) {
-  <app-loading-overlay texto="Generando tu factura…"></app-loading-overlay>
+  <app-loading-overlay [texto]="textoCargando"></app-loading-overlay>
 }
 
 @if (errorAbierto) {
-  <app-error-dialog [mensaje]="errorMensaje" (cerrar)="cerrarError()"></app-error-dialog>
+  <app-error-dialog [titulo]="errorTitulo" [mensaje]="errorMensaje" (cerrar)="cerrarError()"></app-error-dialog>
 }
 
 @if (confirmacionAbierta) {

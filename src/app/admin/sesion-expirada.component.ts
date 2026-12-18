@@ -4,7 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
 import { AdminAuthService } from './auth.service';
-import { SesionInactivaService } from './sesion-inactiva.service';
+import { SesionInactivaService, SesionReauthSolicitud } from './sesion-inactiva.service';
 import { LoadingOverlayComponent } from '../shared/loading-overlay.component';
 
 @Component({
@@ -21,6 +21,7 @@ export class SesionExpiradaComponent implements OnDestroy {
   error = '';
   mostrar = false;
   cargando = false;
+  mensaje = 'El tiempo de sesión ha expirado. Para continuar, ingrese su usuario y contraseña.';
   private suscripcion = new Subscription();
 
   constructor(
@@ -29,14 +30,14 @@ export class SesionExpiradaComponent implements OnDestroy {
     private router: Router
   ) {
     this.suscripcion.add(
-      this.sesionInactiva.dialogo$.subscribe(() => this.abrir())
+      this.sesionInactiva.dialogo$.subscribe((solicitud) => this.abrir(solicitud))
     );
     this.suscripcion.add(
       this.router.events
         .pipe(filter((e): e is NavigationEnd => e instanceof NavigationEnd))
         .subscribe(() => {
           if (!this.sesionInactiva.esRutaActualProtegida() && !this.cargando) {
-            this.cerrar();
+            this.cerrar(false);
           }
         })
     );
@@ -58,7 +59,7 @@ export class SesionExpiradaComponent implements OnDestroy {
       return;
     }
     const logueado = this.auth.getUsuarioLogueado();
-    if (!logueado || usuario.toLowerCase() !== logueado.toLowerCase()) {
+    if (logueado && usuario.toLowerCase() !== logueado.toLowerCase()) {
       this.error = 'El usuario no coincide con el usuario logeado.';
       return;
     }
@@ -66,8 +67,7 @@ export class SesionExpiradaComponent implements OnDestroy {
     this.auth.login(usuario, this.password).subscribe({
       next: () => {
         this.cargando = false;
-        this.cerrar();
-        this.sesionInactiva.reanudar();
+        this.cerrar(true);
       },
       error: (e) => {
         this.cargando = false;
@@ -81,19 +81,21 @@ export class SesionExpiradaComponent implements OnDestroy {
 
   cerrarSesion(): void {
     this.auth.logout();
-    this.cerrar();
+    this.cerrar(false);
     void this.router.navigate(['/admin']);
   }
 
-  private abrir(): void {
-    this.usuario = '';
+  private abrir(solicitud: SesionReauthSolicitud): void {
+    this.usuario = this.auth.getUsuarioLogueado() ?? '';
     this.password = '';
     this.error = '';
     this.mostrar = false;
+    this.mensaje = solicitud.mensaje;
     this.visible = true;
   }
 
-  private cerrar(): void {
+  private cerrar(exito: boolean): void {
     this.visible = false;
+    this.sesionInactiva.resolverReautenticacion(exito);
   }
 }
